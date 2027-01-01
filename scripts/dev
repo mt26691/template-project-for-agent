@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Run the product locally. /kickoff replaces this file.
+echo "dev: nothing to run yet. Run /kickoff." >&2
+exit 1

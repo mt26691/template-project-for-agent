@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The only definition of green: one exit code for hooks, agents, CI and humans.
+# Template-owned: format, lint, types, tests and build for the real stack live in scripts/project/check.
+# Usage: scripts/check [--full]
+set -uo pipefail
+cd "$(dirname "$0")/.."
+# In a git hook, git exports GIT_DIR and friends. Tests that make their own repos would then write to this one.
+unset $(git rev-parse --local-env-vars 2>/dev/null)
+status=0
+
+step() {
+  local name=$1
+  shift
+  echo "== $name"
+  "$@" || { echo "FAILED: $name ($*)" >&2; status=1; }
+}
+
+# All test files at once; prints only the output of a file that fails. Your own git config, such as commit signing,
+# must not decide the result.
+template_tests() {
+  local file pid pids=() failed=0
+  for file in scripts/tests/test_*.py; do
+    (output=$(GIT_CONFIG_GLOBAL=/dev/null python3 "$file" 2>&1) || { echo "$output"; exit 1; }) &
+    pids+=($!)
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+  done
+  return "$failed"
+}
+
+step "template scripts and hooks" template_tests
+step "knowledge base" python3 scripts/kb.py check
+
+if [ -x scripts/project/check ]; then
+  step "project" scripts/project/check "$@"
+elif [ "$(cat .claude/project-state 2>/dev/null)" = "template" ]; then
+  echo "== project: no checks yet. Run /kickoff to add scripts/project/check."
+else
+  echo "FAILED: scripts/project/check is missing or not executable, so this project has no checks" >&2
+  status=1
+fi
+
+[ "$status" -eq 0 ] && echo "check: ok" || echo "check: FAILED" >&2
+exit "$status"
