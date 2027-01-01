@@ -13,7 +13,20 @@ step() {
   "$@" || { echo "FAILED: $name ($*)" >&2; status=1; }
 }
 
-step "template scripts and hooks" python3 -m unittest discover -q -s scripts/tests
+# All test files at once; prints only the output of a file that fails.
+template_tests() {
+  local file pid pids=() failed=0
+  for file in scripts/tests/test_*.py; do
+    (output=$(python3 "$file" 2>&1) || { echo "$output"; exit 1; }) &
+    pids+=($!)
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+  done
+  return "$failed"
+}
+
+step "template scripts and hooks" template_tests
 step "knowledge base" python3 scripts/kb.py check
 
 if [ -x scripts/project/check ]; then

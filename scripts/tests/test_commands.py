@@ -19,7 +19,7 @@ class Commands(unittest.TestCase):
             shutil.copy(REPO / "scripts" / name, self.root / "scripts" / name)
         # A stand-in, so this test does not run itself.
         (self.root / "scripts/tests/test_stub.py").write_text(
-            "import unittest\nclass T(unittest.TestCase):\n    def test(self): pass\n")
+            "import unittest\nclass T(unittest.TestCase):\n    def test(self): pass\nunittest.main()\n")
 
     def run_in(self, state, script, *args):
         (self.root / ".claude/project-state").write_text(state + "\n")
@@ -45,6 +45,12 @@ class Commands(unittest.TestCase):
         self.assertIn("args: --full", run.stdout)
         self.project("check", "exit 3\n")
         self.assertEqual(self.run_in("active", "check").returncode, 1)
+
+    def test_one_failing_template_test_fails_the_check(self):
+        (self.root / "scripts/tests/test_red.py").write_text("raise SystemExit('this one is red')\n")
+        run = self.run_in("template", "check")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("this one is red", run.stdout)
 
     def test_broken_knowledge_base_fails_the_check(self):
         (self.root / "backlog").mkdir()
