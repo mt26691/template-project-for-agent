@@ -34,7 +34,8 @@ Also ask what to do with `LICENSE`: the template ships Apache-2.0. Keep it, repl
 
 - `scripts/project/setup`: install everything in a clean checkout or a new worktree. Safe to run twice.
 - `scripts/project/check`: format check, lint, types, tests, build. Under 2 minutes. `--full` adds slow suites.
-  It must run every step and fail if one fails. Exclude `.claude/` in the config of each tool.
+  It must run every step and fail if one fails. In the config of each tool, exclude `.claude/`, `scripts/kb.py` and
+  `scripts/tests/`: the first holds worktrees, and the rest belongs to the template.
 - `scripts/dev`: replace it. It runs the product locally.
 
 Make all three executable. Add a `PostToolUse` formatter hook for `Edit|Write` to `.claude/settings.json` if the

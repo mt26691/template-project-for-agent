@@ -39,7 +39,8 @@ The feature must be `approved` or `building`. If not, go back to `/feature`.
 5. **VERDICT: APPROVE**: `git merge --no-ff <task branch>`, then `./scripts/check`. If the merge conflicts or the
    check is red, fix a trivial cause yourself, or send the engineer back with the feature branch merged in.
    When green: set `done`, add the verdict to the Log, commit. Then clean up:
-   `git worktree unlock <path>`, `git worktree remove <path>`, `git branch -d <task branch>`.
+   `git worktree unlock <path>`, `git worktree remove <path>`, then `git branch -d <task branch> worktree-<folder name>`.
+   Claude Code made the second branch when it made the worktree.
 
 Start the next ready task as soon as a slot is free. Do not wait for the whole group.
 
