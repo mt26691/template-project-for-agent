@@ -1,0 +1,16 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # /kickoff adds the toolchain of the stack here, if it is not on the runner yet.
+      - run: ./scripts/setup
+      - run: ./scripts/check
