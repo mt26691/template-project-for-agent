@@ -15,12 +15,14 @@ Run `python3 scripts/kb.py board`, `git status`, `git worktree list` and `git br
 Switch to the feature branch, or create it from main for a standalone task. Never start with uncommitted changes that
 you cannot explain; ask.
 
-For each task that is `in_progress` or `in_review` from an earlier run, look at `task/<task file name>`:
+For each task that is `in_progress` or `in_review` from an earlier run, look at its worktree and at
+`task/<task file name>`. The `locked` file in `.git/worktrees/<folder name>/` may name a process. If it still runs,
+another session is building this: stop and ask.
 
 - merged already: run `./scripts/check`, then set it to `done`
 - has commits: if the engineer finished, send it to review. If not, remove its worktree and start a new engineer,
   who continues on that branch
-- no branch or no commits: set it back to `todo`
+- no commits: clean up its worktree and branches as in step 2.5, and set it back to `todo`
 
 The feature must be `approved` or `building`. If not, go back to `/feature`.
 
@@ -40,7 +42,7 @@ The feature must be `approved` or `building`. If not, go back to `/feature`.
    check is red, fix a trivial cause yourself, or send the engineer back with the feature branch merged in.
    When green: set `done`, add the verdict to the Log, commit. Then clean up:
    `git worktree unlock <path>`, `git worktree remove <path>`, then `git branch -d <task branch> worktree-<folder name>`.
-   Claude Code made the second branch when it made the worktree.
+   Claude Code made the second branch when it made the worktree. "Is not locked" is fine.
 
 Start the next ready task as soon as a slot is free. Do not wait for the whole group.
 
@@ -56,7 +58,8 @@ Start the next ready task as soon as a slot is free. Do not wait for the whole g
 1. Add what took more than one attempt to `docs/knowledge/gotchas.md`, and new words to the glossary. Delete gotchas
    that are no longer true.
 2. Run `./scripts/check`. Push the feature branch and open a PR with the repo's PR template. If CI runs
-   on it, wait for the result and fix a red run on the branch. Without a remote, leave the branch and say so.
+   on it, wait for the result and fix a red run on the branch. Without a remote, leave the branch
+   and give the user the merge command.
 3. Report: what was built, evidence per criterion, what the reviews caught, and open follow-ups. In a separate list,
    name the lessons that belong in the **template** and not only in this project: problems with the agents, hooks,
    skills or process files.
