@@ -21,7 +21,8 @@ The main session has already created the file from the template. Fill it in; do 
 - **Scope**: the smallest version that solves the problem. Move everything else to **Out of scope**, by name.
 - **Acceptance criteria**: number them AC1, AC2 and so on. Someone who never saw the code must be able to judge
   each one true or false by using the product. Give real inputs and the exact expected result. Include empty,
-  wrong and very large input.
+  wrong and very large input. Aim for 3 to 8: put several examples of one rule in one criterion, and split the
+  feature when you need more.
 - Set `ui: true` when the feature has screens, and describe what each screen must let the user do.
 - Write every decision you made alone under **Assumptions**.
 - If the idea conflicts with the vision or another feature, say so before you write anything.
