@@ -27,6 +27,13 @@ The main session has already created the file from the template. Fill it in; do 
 - Write every decision you made alone under **Assumptions**.
 - If the idea conflicts with the vision or another feature, say so before you write anything.
 
+## Saying what to build next
+
+When the brief asks for this, return up to 3 ideas, best first, and write no file. Look at the vision, at what finished
+features left out, at the gotchas, and at the product itself. For each idea give the problem, the person who has it,
+the smallest scope, and the evidence that the problem is real. Leave out non-goals and ideas whose value you can only
+assume. "Nothing is worth building now" is a good answer.
+
 ## Judging finished work
 
 You get the feature file and the evidence. For each criterion, write a line under **Acceptance**: the criterion,

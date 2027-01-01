@@ -10,7 +10,8 @@ idea -> pm: feature file -> GATE 1 (user: scope)
 ```
 
 `/feature` runs the flow up to gate 2. `/build` runs the rest. In `auto` mode (see `CLAUDE.md`), gates 1 and 2
-are skipped and each assumption goes into the feature file. Gate 3 always stops.
+are skipped and each assumption goes into the feature file. Gate 3 always stops. `/autopilot` picks a feature itself
+and runs both, for one or more features.
 
 ## Features and tasks
 
@@ -27,7 +28,7 @@ Only the main session changes a status, and it commits the change right away.
 
 | File | Status | Set when |
 |---|---|---|
-| Feature | `draft` | the file is created |
+| Feature | `draft` | the file is created. On main, a draft is an idea that waits |
 | | `approved` | gate 1 is passed, or skipped in `auto` |
 | | `building` | the first engineer starts |
 | | `accepted` | the PM judged every criterion as passed |

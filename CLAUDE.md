@@ -23,6 +23,7 @@ Size the work before you start:
 - **Trivial** (typo, config value, obvious one-file fix): do it yourself and run the check. No agents, no task file.
 - **Small** (one clear change, no design choice): one task file, then engineer, then reviewer: `/build T-xxxx`.
 - **Feature** (new behaviour, or several modules): `/feature <idea>`, then `/build F-xxx`.
+- **Several features on your own**, only when the user asks for it: `/autopilot`.
 
 Read [docs/process/agents.md](docs/process/agents.md) before you start any agent, and
 [docs/process/workflow.md](docs/process/workflow.md) before you change a status or merge.

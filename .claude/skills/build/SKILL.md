@@ -55,8 +55,8 @@ Start the next ready task as soon as a slot is free. Do not wait for the whole g
 
 1. Add what took more than one attempt to `docs/knowledge/gotchas.md`, and new words to the glossary. Delete gotchas
    that are no longer true.
-2. Run `./scripts/check`. Push the feature branch and open a PR with the repo's PR template. Without a remote, leave
-   the branch and say so.
+2. Run `./scripts/check`. Push the feature branch and open a PR with the repo's PR template. If CI runs
+   on it, wait for the result and fix a red run on the branch. Without a remote, leave the branch and say so.
 3. Report: what was built, evidence per criterion, what the reviews caught, and open follow-ups. In a separate list,
    name the lessons that belong in the **template** and not only in this project: problems with the agents, hooks,
    skills or process files.

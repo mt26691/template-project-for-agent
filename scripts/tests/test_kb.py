@@ -198,6 +198,33 @@ class Board(KbCase):
         self.assertIn("T-0003 Waiting one <- needs T-0002 (todo)", out)
         self.assertIn("T-0004 A task: needs an API key", out)
 
+    def test_shows_features_on_unmerged_branches(self):
+        def commit(message):
+            self.git("add", "-A")
+            self.git("commit", "-q", "-m", message)
+
+        self.write("docs/product/F-001-a.md", feature(title="Known"))
+        self.git("init", "-q", "-b", "main")
+        commit("start")
+        for ident, status in (("F-001", "building"), ("F-002", "accepted")):
+            self.git("switch", "-q", "-c", f"feat/{ident}-x", "main")
+            self.write(f"docs/product/{ident}-a.md", feature(ident, status=status))
+            commit(ident)
+        self.git("branch", "chore/F-003-not-a-feature")
+        self.git("update-ref", "refs/remotes/origin/feat/F-002-x", "feat/F-002-x")
+        self.git("switch", "-q", "main")
+        out = self.kb("board").stdout
+        self.assertIn("OPEN BRANCHES\n  F-001 building: A feature (feat/F-001-x)\n"
+                      "  F-002 accepted: A feature (feat/F-002-x)\n", out)
+        # only the remote copy is left, as in a fresh clone
+        self.git("branch", "-D", "feat/F-002-x", "chore/F-003-not-a-feature")
+        self.assertIn("F-002 accepted: A feature (feat/F-002-x)", self.kb("board").stdout)
+        # merged for real, and squashed: both are finished
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "origin/feat/F-002-x")
+        self.write("docs/product/F-001-a.md", feature(status="accepted"))
+        commit("squash")
+        self.assertNotIn("OPEN BRANCHES", self.kb("board").stdout)
+
     def test_stays_under_30_lines_and_survives_bad_files(self):
         self.write(".claude/project-state", "template\n")
         statuses = ["todo", "in_progress", "in_review", "blocked", "done"]
@@ -206,9 +233,20 @@ class Board(KbCase):
             self.write(f"backlog/T-{n:04d}-x.md", task(f"T-{n:04d}", status=statuses[n % 5], depends_on=needs))
             self.write(f"docs/product/F-{n:03d}-x.md", feature(f"F-{n:03d}"))
         self.write("backlog/T-0099-bad.md", "nothing here")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "start")
+        self.git("switch", "-q", "-c", "feat/many")
+        for n in range(61, 70):
+            self.write(f"docs/product/F-{n:03d}-x.md", feature(f"F-{n:03d}"))
+        self.write("docs/product/F-070-x.md", "---\nid: F-070\nstatus: draft\n---\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "many")
+        self.git("switch", "-q", "main")
         run = self.kb("board")
         self.assertEqual(run.returncode, 0)
         self.assertLess(len(run.stdout.splitlines()), 30)
+        self.assertIn("OPEN BRANCHES (showing 2 of 10)", run.stdout)
         self.assertIn("/kickoff", run.stdout)
         self.assertIn("kb.py check", run.stdout)
 

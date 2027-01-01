@@ -9,9 +9,10 @@ Read `docs/process/workflow.md` and `docs/process/agents.md` first. They hold th
 This skill is the order of work. If the idea is trivial or small by the sizing rules in `CLAUDE.md`, say so and use
 the lighter path.
 
-1. **Start.** Run `python3 scripts/kb.py board`. If an open feature already covers the idea, ask whether to extend it.
-   Switch to an up-to-date main. Create the file with `python3 scripts/kb.py new feature "<title>"` (the PM cannot run
-   commands), then `git switch -c feat/F-xxx-<slug>`.
+1. **Start.** Run `python3 scripts/kb.py board`. If an open feature already covers the idea, ask whether to extend it;
+   a `draft` on main is an idea that waits, so use its file. Switch to an up-to-date main. Otherwise create the file
+   with `python3 scripts/kb.py new feature "<title>"` (the PM cannot run commands). Then
+   `git switch -c feat/F-xxx-<slug>`.
 2. **Feature file.** Start `pm` with the path, the idea in the user's own words, and what you know from the
    conversation. If it returns OPEN QUESTIONS, ask the user with `AskUserQuestion` and send the answers to the same
    agent with `SendMessage`.

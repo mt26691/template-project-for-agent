@@ -170,6 +170,23 @@ def last_log_line(task):
     return lines[-1] if lines else "no reason in its Log"
 
 
+def features_on_branches(features):
+    """Unmerged feat/ branches hold features that the current branch does not know, or knows an older status of."""
+    here = {f.id: f.get("status") for f in features}
+    found = {}
+    refs = git("for-each-ref", "--no-merged", "HEAD", "--format=%(refname)", "refs/heads/feat", "refs/remotes").stdout
+    for ref in refs.split():
+        branch = ref.split("/", 2)[2] if ref.startswith("refs/heads/") else ref.split("/", 3)[3]
+        if not branch.startswith("feat/"):
+            continue
+        for path in git("diff", "--name-only", f"HEAD...{ref}", "--", "docs/product/F-*.md").stdout.splitlines():
+            meta = parse_frontmatter(git("show", f"{ref}:{path}").stdout)[0] or {}
+            fid, status = meta.get("id"), meta.get("status")
+            if fid and status and here.get(fid) not in (status, "accepted"):
+                found.setdefault(fid, f"{fid} {status}: {short(str(meta.get('title')), 50)} ({branch})")
+    return [found[fid] for fid in sorted(found)]
+
+
 def cmd_board(_args):
     features, tasks = load("feature"), load("task")
     status = {t.id: t.get("status") for t in tasks}
@@ -188,6 +205,8 @@ def cmd_board(_args):
     accepted = len(features) - len(lines)
     out += section("FEATURES", lines) or [f"FEATURES none open, {accepted} accepted"]
 
+    out += section("OPEN BRANCHES", features_on_branches(features), limit=2)
+
     ready, waiting = [], []
     for t in tasks:
         needs = [d for d in t.list("depends_on") if status.get(d) != "done"]
@@ -201,7 +220,7 @@ def cmd_board(_args):
     for name, wanted in (("IN PROGRESS", "in_progress"), ("IN REVIEW", "in_review")):
         out += section(name, [short(f"{t.id} {t.get('title')}") for t in tasks if t.get("status") == wanted])
     out += section("READY (all dependencies done)", ready)
-    out += section("WAITING", waiting)
+    out += section("WAITING", waiting, limit=2)
     out += section("BLOCKED", [f"{t.id} {short(t.get('title'), 50)}: {short(last_log_line(t))}"
                                for t in tasks if t.get("status") == "blocked"])
     problems = len(find_problems())

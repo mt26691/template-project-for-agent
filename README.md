@@ -16,6 +16,20 @@ Also: `/adr <title>` records a decision, and `/new-agent <role>` adds a role if 
 Small change? Just ask. [CLAUDE.md](CLAUDE.md) says how work is sized, and [docs/README.md](docs/README.md) where
 everything is. Set `autonomy: auto` in `CLAUDE.md` to skip the scope and approach gates.
 
+## Let it work on its own
+
+`/autopilot 3` develops three features without asking, each from idea to its own PR. It continues unfinished work
+first, then takes `draft` features, then lets the PM propose something from the vision. `/autopilot <idea>` starts with
+yours. It never merges: you review the PRs. To store an idea for later, ask for a draft feature.
+
+Without you at the keyboard, set a spending limit, because every feature starts many agents:
+
+```bash
+claude -p "/autopilot 1" --permission-mode auto --max-budget-usd 20
+```
+
+To repeat it, use `/loop 1d /autopilot` in an open session, or `/schedule` for a cloud task.
+
 ## Three commands
 
 `./scripts/setup` installs, `./scripts/check` is the only definition of green, `./scripts/dev` runs the product.
@@ -35,6 +49,6 @@ files the template owns and compare the shared ones.
 
 | Owner | Files |
 |---|---|
-| Template | `.claude/hooks/`, the 4 agents and 5 skills it ships, `docs/process/`, `docs/templates/`, `docs/README.md`, `scripts/{kb.py,check,setup}`, `scripts/tests/`, `.github/pull_request_template.md`, `TEMPLATE_VERSION` |
+| Template | `.claude/hooks/`, the 4 agents and 6 skills it ships, `docs/process/`, `docs/templates/`, `docs/README.md`, `scripts/{kb.py,check,setup}`, `scripts/tests/`, `.github/pull_request_template.md`, `TEMPLATE_VERSION` |
 | Shared | `.claude/settings.json`, `.gitignore`, `.worktreeinclude`, `.github/workflows/check.yml` |
 | Project | everything else, such as `CLAUDE.md`, `README.md`, `LICENSE`, `docs/product/`, `docs/tech-design/`, `docs/adr/`, `docs/knowledge/`, `design/`, `backlog/`, `scripts/project/`, `scripts/dev` |
