@@ -14,7 +14,8 @@ says to ask about first still needs the user, and nobody is here to answer. Leav
 1. **Pick.** Switch to a clean, up-to-date main. Run `./scripts/check` and `python3 scripts/kb.py board`. Take the
    first that exists:
    1. the idea that the user gave, or the open feature that already covers it
-   2. an unfinished feature, also under OPEN BRANCHES: not `accepted` yet, or `accepted` without a PR
+   2. an unfinished feature, also under OPEN BRANCHES. One that is `accepted` only waits for the user's merge: open its
+      PR if that is missing and the remote allows it, and do not count it
    3. a `draft` feature on main: an idea that waits
    4. a new idea: start `pm` and ask what to build next. Take its first idea.
 
