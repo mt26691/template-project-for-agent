@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The only definition of green: one exit code for hooks, agents, CI and humans.
+# Template-owned: format, lint, types, tests and build for the real stack live in scripts/project/check.
+# Usage: scripts/check [--full]
+set -uo pipefail
+cd "$(dirname "$0")/.."
+status=0
+
+step() {
+  local name=$1
+  shift
+  echo "== $name"
+  "$@" || { echo "FAILED: $name ($*)" >&2; status=1; }
+}
+
+step "template scripts and hooks" python3 -m unittest discover -q -s scripts/tests
+step "knowledge base" python3 scripts/kb.py check
+
+if [ -x scripts/project/check ]; then
+  step "project" scripts/project/check "$@"
+elif [ "$(cat .claude/project-state 2>/dev/null)" = "template" ]; then
+  echo "== project: no checks yet. Run /kickoff to add scripts/project/check."
+else
+  echo "FAILED: scripts/project/check is missing or not executable, so this project has no checks" >&2
+  status=1
+fi
+
+[ "$status" -eq 0 ] && echo "check: ok" || echo "check: FAILED" >&2
+exit "$status"
