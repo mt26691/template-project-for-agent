@@ -110,10 +110,11 @@ def project_state():
 
 # --- new ---------------------------------------------------------------------------------------
 
-def slugify(title):
+def slugify(title, limit=50):
     text = unicodedata.normalize("NFKD", title.replace("đ", "d").replace("Đ", "D"))
     text = text.encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:50].strip("-")
+    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return slug if len(slug) <= limit else slug[:limit + 1].rsplit("-", 1)[0][:limit]  # whole words only
 
 
 def used_ids(kind):

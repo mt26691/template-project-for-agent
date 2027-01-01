@@ -71,6 +71,10 @@ class New(KbCase):
                          "backlog/T-0001-do-it.md")
         self.assertEqual(self.kb("new", "adr", "Use C# here").stdout.strip(), "docs/adr/0001-use-c-here.md")
 
+    def test_long_titles_are_cut_between_words(self):
+        for title, slug in (("abcd " * 12, "-".join(["abcd"] * 10)), ("x" * 49 + " y", "x" * 49), ("x" * 60, "x" * 50)):
+            self.assertRegex(self.kb("new", "feature", title).stdout, rf"/F-\d+-{slug}\.md\n")
+
     def test_new_feature_and_adr_are_valid_and_new_task_asks_for_paths(self):
         self.kb("new", "feature", 'Say "hi": now # ok')
         self.kb("new", "adr", "Use X", "--feature", "F-001")
