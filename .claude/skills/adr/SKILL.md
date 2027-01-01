@@ -13,6 +13,6 @@ Decision: $ARGUMENTS
    code: the forces behind the choice, the options that were really considered, and what would make us revisit it.
 4. **Write it.** `python3 scripts/kb.py new adr "<title>"`, then fill in every section in under one page. Give each
    option its best argument, not a straw man. Under Consequences, include what gets worse.
-5. **Link.** When it supersedes an ADR, set `supersedes` in the new one, and `superseded_by` and
+5. **Link.** When it supersedes an ADR, set `supersedes` in the new one (a list for several), and `superseded_by` and
    `status: superseded` in the old one. Change nothing else in the old one.
 6. Set `accepted` if the user decided, otherwise leave `proposed`. Run `python3 scripts/kb.py check` and commit.

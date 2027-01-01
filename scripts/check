@@ -4,6 +4,8 @@
 # Usage: scripts/check [--full]
 set -uo pipefail
 cd "$(dirname "$0")/.."
+# In a git hook, git exports GIT_DIR and friends. Tests that make their own repos would then write to this one.
+unset $(git rev-parse --local-env-vars 2>/dev/null)
 status=0
 
 step() {
@@ -13,11 +15,12 @@ step() {
   "$@" || { echo "FAILED: $name ($*)" >&2; status=1; }
 }
 
-# All test files at once; prints only the output of a file that fails.
+# All test files at once; prints only the output of a file that fails. Your own git config, such as commit signing,
+# must not decide the result.
 template_tests() {
   local file pid pids=() failed=0
   for file in scripts/tests/test_*.py; do
-    (output=$(python3 "$file" 2>&1) || { echo "$output"; exit 1; }) &
+    (output=$(GIT_CONFIG_GLOBAL=/dev/null python3 "$file" 2>&1) || { echo "$output"; exit 1; }) &
     pids+=($!)
   done
   for pid in "${pids[@]}"; do

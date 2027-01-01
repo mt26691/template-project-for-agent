@@ -65,6 +65,15 @@ class Gate(unittest.TestCase):
         quoted = "The gate said:\n> STATUS: BLOCKED is allowed\n\nI fixed it.\n" + self.report()
         self.assertBlocked(self.gate(quoted), "./scripts/check failed")
 
+    def test_markup_and_case_do_not_matter(self):
+        self.set_check("exit 1")
+        for line in ("**STATUS**: BLOCKED", "Status: blocked", "STATUS: BLOCKED | needs a key", "STATUS: `BLOCKED`"):
+            with self.subTest(line):
+                self.assertIsNone(self.gate("Report.\n\n" + line))
+        for line in ("**STATUS**: DONE", "Status: Done | all green"):
+            with self.subTest(line):
+                self.assertBlocked(self.gate(f"{line}\n**WORKTREE**: `{self.tree}`"), "./scripts/check failed")
+
     def test_incomplete_report_blocks(self):
         for message in ("", "Done!", "STATUS: DONE", self.report("DONE | BLOCKED")):
             with self.subTest(message):
@@ -78,6 +87,10 @@ class Gate(unittest.TestCase):
         (self.tree / "new.txt").write_text("x")
         self.assertBlocked(self.gate(self.report()), "Uncommitted changes")
 
+    def test_check_that_changes_files_blocks(self):
+        self.set_check("echo x > generated.txt")
+        self.assertBlocked(self.gate(self.report()), "changed files", "generated.txt")
+
     def test_missing_check_blocks(self):
         self.git(self.tree, "rm", "-q", "scripts/check")
         self.git(self.tree, "commit", "-q", "-m", "remove")
@@ -90,13 +103,27 @@ class Gate(unittest.TestCase):
 
     def test_reads_the_report_from_a_handback_call(self):
         transcript = self.main.parent / "agent.jsonl"
-        calls = [{"type": "tool_use", "name": "SubagentHandback", "input": {"message": m}}
-                 for m in ("first try", self.report())]
-        transcript.write_text("".join(json.dumps({"message": {"content": [c]}}) + "\n" for c in calls))
+        transcript.write_text(self.handback("first try") + self.handback(self.report()))
         self.assertIsNone(self.gate("Report delivered.", agent_transcript_path=str(transcript)))
         self.set_check("exit 1")
         self.assertBlocked(self.gate("Report delivered.", agent_transcript_path=str(transcript)),
                            "./scripts/check failed")
+
+    def handback(self, message):
+        """A handback and its tool result, as Claude Code writes them."""
+        call = {"type": "tool_use", "name": "SubagentHandback", "input": {"message": message}}
+        return (json.dumps({"type": "assistant", "message": {"content": [call]}}) + "\n"
+                + json.dumps({"type": "user", "message": {"content": [{"type": "tool_result"}]}}) + "\n")
+
+    def test_an_older_handback_does_not_count(self):
+        self.set_check("exit 1")
+        transcript = self.main.parent / "agent.jsonl"
+        answer = {"type": "user", "message": {"content": "The key is in .env.example. Go on."}}
+        work = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {}}]}}
+        for later in (answer, work):
+            transcript.write_text(self.handback(self.report("BLOCKED")) + json.dumps(later) + "\n")
+            self.assertBlocked(self.gate("All finished.", agent_transcript_path=str(transcript)),
+                               "STATUS, BRANCH, WORKTREE")
 
 
 if __name__ == "__main__":

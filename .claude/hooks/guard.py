@@ -18,6 +18,7 @@ GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--c
 PUSH_VALUE_OPTIONS = {"--push-option", "--receive-pack", "--exec", "--repo"}
 COMMIT_VALUE_OPTIONS = {"--message", "--file", "--author", "--date", "--template", "--cleanup", "--fixup",
                         "--squash", "--trailer", "--reuse-message", "--reedit-message", "--pathspec-from-file"}
+CREATE_BRANCH = {"-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan"}
 HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*\n)(?:.*\n)*?[ \t]*\2[ \t]*$", re.M)
 
 
@@ -79,13 +80,38 @@ def split_commands(text):
     return commands
 
 
-def current_branch(cwd):
-    run = subprocess.run(["git", "-C", cwd, "symbolic-ref", "--short", "-q", "HEAD"],
-                         capture_output=True, text=True)
-    return run.stdout.strip()
+def git(cwd, *args):
+    return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True).stdout.strip()
 
 
-def check_push(args, cwd):
+def go(cwd, target):
+    """The folder after `cd target`. When only the shell knows the target, assume that it is the same repo."""
+    target = os.path.expanduser(os.path.expandvars(target))
+    return cwd if target == "-" or "$" in target or "`" in target else os.path.join(cwd, target)
+
+
+class Branches:
+    """The branch of each repo, including a switch earlier in the same command."""
+
+    def __init__(self):
+        self.switched = {}
+
+    def current(self, cwd):
+        return self.switched.get(git(cwd, "rev-parse", "--show-toplevel")) \
+            or git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
+
+    def switch(self, verb, args, cwd):
+        create = next((n for n, a in enumerate(args) if a in CREATE_BRANCH), None)
+        names = args[create + 1:] if create is not None else [a for a in args if a == "-" or not a.startswith("-")]
+        if verb == "checkout" and create is None and ("--" in args or len(names) != 1 or (
+                names[0] not in PROTECTED and os.path.exists(os.path.join(cwd, names[0])))):
+            return  # this restores files
+        if names:
+            name = git(cwd, "rev-parse", "--abbrev-ref", "@{-1}") if names[0] == "-" else names[0]
+            self.switched[git(cwd, "rev-parse", "--show-toplevel")] = name
+
+
+def check_push(args, branch):
     refs, force, delete, everything, tags_only, i = [], False, False, False, False, 0
     while i < len(args):
         arg, name = args[i], args[i].split("=")[0]
@@ -115,8 +141,8 @@ def check_push(args, cwd):
         refs = ["HEAD"]
     for ref in refs:
         target = ref.split(":")[-1]
-        if target in ("HEAD", "@"):
-            target = current_branch(cwd)
+        if target in ("HEAD", "@", "$") or "$(" in target or "`" in target:  # $(git branch --show-current)
+            target = branch
         if re.sub(r"^refs/heads/", "", target) in PROTECTED or target == "refs/heads/*":
             what = "Deleting" if delete or ref.startswith(":") else "Pushing to"
             return f"{what} main is blocked. Push a feature branch and open a PR."
@@ -144,7 +170,8 @@ def check_commit(args):
     return None
 
 
-def check_text(text, cwd):
+def check_text(text, cwd, branches=None):
+    branches = branches or Branches()
     for words in split_commands(text):
         while words and (words[0] in KEYWORDS or re.match(r"[A-Za-z_]\w*\+?=", words[0])):
             words = words[1:]
@@ -155,22 +182,26 @@ def check_text(text, cwd):
             continue
         name, args, reason = os.path.basename(words[0]), words[1:], None
         if name == "cd" and args:
-            cwd = os.path.join(cwd, os.path.expanduser(args[-1]))
+            cwd = go(cwd, args[-1])
         elif name == "eval":
-            reason = check_text(" ".join(args), cwd)
+            reason = check_text(" ".join(args), cwd, branches)
         elif name in SHELLS:
             flag = next((n for n, a in enumerate(args) if re.fullmatch(r"-[a-z]*c[a-z]*", a)), None)
-            reason = check_text(args[flag + 1], cwd) if flag is not None and flag + 1 < len(args) else None
+            if flag is not None and flag + 1 < len(args):
+                reason = check_text(args[flag + 1], cwd, branches)
         elif name == "git":
             where, i = cwd, 0
             while i < len(args) and args[i].startswith("-"):
                 if args[i] == "-C" and i + 1 < len(args):
-                    where = os.path.join(where, args[i + 1])
+                    where = go(where, args[i + 1])
                 i += 2 if args[i] in GIT_VALUE_OPTIONS else 1
-            if args[i:i + 1] == ["push"]:
-                reason = check_push(args[i + 1:], where)
-            elif args[i:i + 1] == ["commit"]:
-                reason = check_commit(args[i + 1:])
+            verb, rest = (args[i:] or [""])[0], args[i + 1:]
+            if verb == "push":
+                reason = check_push(rest, branches.current(where))
+            elif verb == "commit":
+                reason = check_commit(rest)
+            elif verb in ("switch", "checkout"):
+                branches.switch(verb, rest, where)
         if reason:
             return reason
     return None

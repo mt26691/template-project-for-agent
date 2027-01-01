@@ -17,6 +17,11 @@ LIMIT_SECONDS = 540
 REPORT_LINES = "End your report with the STATUS, BRANCH, WORKTREE, EVIDENCE and NOTES lines."
 
 
+# Markup and case do not matter: `**Status**: DONE - all green` counts. The template line `DONE | BLOCKED` does not.
+STATUS = re.compile(r"^\W*STATUS\W*?:\W*(DONE|BLOCKED)\b(?!\W*\|\W*(?:DONE|BLOCKED))", re.M | re.I)
+WORKTREE = re.compile(r"^\W*WORKTREE\W*?:[\s*`]*(.+?)[\s*`]*$", re.M | re.I)
+
+
 class Block(Exception):
     pass
 
@@ -26,20 +31,26 @@ def git(path, *args):
 
 
 def read_report(data):
-    """The report is the last message. In auto mode it can be the input of a SubagentHandback call instead."""
+    """The report is the last message. In auto mode it can be the input of a SubagentHandback call instead.
+
+    An older handback does not count: after a new message or any other tool call, the agent must report again.
+    """
     last = data.get("last_assistant_message") or ""
-    if re.search(r"^\W*STATUS:", last, re.M):
+    if STATUS.search(last):
         return last
     handback = ""
     try:
         with open(os.path.expanduser(data.get("agent_transcript_path") or ""), encoding="utf-8") as transcript:
             for line in transcript:
-                if "SubagentHandback" not in line:
-                    continue
-                content = (json.loads(line).get("message") or {}).get("content")
-                for part in content if isinstance(content, list) else []:
-                    if part.get("type") == "tool_use" and part.get("name") == "SubagentHandback":
-                        handback = str(part.get("input", {}).get("message") or "")
+                entry = json.loads(line)
+                content = (entry.get("message") or {}).get("content")
+                parts = content if isinstance(content, list) else []
+                if entry.get("type") == "user" and not any(part.get("type") == "tool_result" for part in parts):
+                    handback = ""
+                for part in parts:
+                    if part.get("type") == "tool_use":
+                        report = part.get("name") == "SubagentHandback" and part.get("input", {}).get("message")
+                        handback = str(report or "")
     except (OSError, ValueError):
         pass
     return handback or last
@@ -58,13 +69,19 @@ def run_check(root):
         return code, "\n".join(output.read().splitlines()[-60:])
 
 
+def require_clean(root, cause):
+    changes = git(root, "status", "--porcelain").stdout.rstrip()
+    if changes:
+        raise Block(f"{cause} in {root}. Commit them on your task branch, or delete what you do not need.\n{changes}")
+
+
 def gate(data):
     report = read_report(data)
-    statuses = re.findall(r"^\W*STATUS:\W*(DONE|BLOCKED)\b(?!\W*\|)", report, re.M)
-    if statuses and statuses[-1] == "BLOCKED":
+    statuses = STATUS.findall(report)
+    if statuses and statuses[-1].upper() == "BLOCKED":
         return  # always a legal way out, so the gate can never loop forever
 
-    worktrees = re.findall(r"^\W*WORKTREE:[\s*`]*(.+?)[\s*`]*$", report, re.M)
+    worktrees = WORKTREE.findall(report)
     if not statuses or not worktrees:
         raise Block(REPORT_LINES)
 
@@ -78,13 +95,12 @@ def gate(data):
     if git_dir == common:
         raise Block(f"{root} is the main checkout. Report the path of your own worktree.")
 
-    if git(root, "status", "--porcelain").stdout.strip():
-        raise Block(f"Uncommitted changes in {root}. Commit them on your task branch, or delete what you do not need.")
-
+    require_clean(root, "Uncommitted changes")
     code, tail = run_check(root)
     if code != 0:
         raise Block(f"./scripts/check failed in {root} (exit: {code}). Fix it, "
                     f"or end with STATUS: BLOCKED and the reason.\n{tail}")
+    require_clean(root, "./scripts/check is green, but it changed files")
 
 
 def main():

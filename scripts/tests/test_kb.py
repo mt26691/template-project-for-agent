@@ -124,6 +124,9 @@ class Check(KbCase):
         self.assertProblem("`paths` that is not a list")
         self.write("backlog/T-0001-a.md", task(paths='["src/*.{ts,tsx}"]'))
         self.assertProblem("braces are literal")
+        self.write("backlog/T-0001-a.md", task(feature="[F-001]", status="[todo]"))
+        self.assertProblem("has a list in `feature`", "has a list in `status`")
+        self.assertEqual(self.kb("board").returncode, 0)
 
     def test_file_name_and_id_must_agree(self):
         self.write("backlog/notes.md", task())
@@ -158,6 +161,15 @@ class Check(KbCase):
         for word in ("y.md", "code.md", "fenced.md", "comment.md", "#here"):
             self.assertNotIn(word, self.kb("check").stderr)
 
+    def test_link_forms(self):
+        self.write("app/(auth)/page.tsx", "")
+        self.write("docs/knowledge/gotchas.md", "[p](../../app/(auth)/page.tsx)\n[q](<../../app/(auth)/page.tsx> 't')\n"
+                                                "- a list\n\n  ```\n  [d](fenced.md)\n  ```\n"
+                                                "[x]: done on 1.2\n[^1]: ./footnote\n[ok]: ../../app 'title'\n")
+        self.assertClean()
+        self.write("docs/knowledge/gotchas.md", "[spec][s] [p](../(auth)/gone.tsx)\n\n[s]: ./gone.md\n")
+        self.assertProblem("`./gone.md`", "`../(auth)/gone.tsx`")
+
     def test_overlapping_paths_only_matter_for_active_tasks(self):
         self.write("backlog/T-0001-a.md", task(status="in_progress", paths='["src/**", "x.md"]'))
         self.write("backlog/T-0002-b.md", task("T-0002", paths='["src/api/*.py"]'))
@@ -177,6 +189,14 @@ class Check(KbCase):
         self.write("docs/adr/0001-a.md", adr(superseded_by="0002"))
         self.write("docs/adr/0002-b.md", adr("0002", supersedes="0001"))
         self.assertProblem("Set its status to superseded")
+
+    def test_one_adr_can_replace_two(self):
+        self.write("docs/adr/0001-a.md", adr(status="superseded", superseded_by="0003"))
+        self.write("docs/adr/0002-b.md", adr("0002", status="superseded", superseded_by="0003"))
+        self.write("docs/adr/0003-c.md", adr("0003", supersedes="[0001, 0002]"))
+        self.assertClean()
+        self.write("docs/adr/0003-c.md", adr("0003", supersedes="[0001]"))
+        self.assertProblem("docs/adr/0003-c.md does not link back to docs/adr/0002-b.md", "can also be a list")
 
     def test_ui_feature_needs_design(self):
         self.write("docs/product/F-001-a.md", feature(ui="true", status="approved"))

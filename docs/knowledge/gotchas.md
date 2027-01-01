@@ -16,3 +16,12 @@ Things that surprised us. Each entry has a symptom, a cause and a rule. Delete a
 - **Symptom:** tests run twice, or the linter reports files that nobody changed.
 - **Cause:** engineers work in `.claude/worktrees/`, which is inside the main checkout.
 - **Rule:** exclude `.claude/` in the config of every linter, test runner, bundler and file watcher.
+
+## Tests that use git can write to this repo when a git hook runs them
+
+- **Symptom:** after a commit in a worktree, strange commits and branches appear, and the main checkout says
+  `this operation must be run in a work tree`.
+- **Cause:** git exports `GIT_DIR` and `GIT_INDEX_FILE` to its hooks. A test that runs `git init` in a temporary folder
+  inherits them and changes the real repo.
+- **Rule:** hooks call `./scripts/check`, which clears these variables. Any other script that runs such tests starts
+  with `unset $(git rev-parse --local-env-vars)`.

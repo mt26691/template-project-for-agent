@@ -1,4 +1,5 @@
 """scripts/check and scripts/setup: an unconfigured project can never look green."""
+import os
 import shutil
 import subprocess
 import tempfile
@@ -51,6 +52,15 @@ class Commands(unittest.TestCase):
         run = self.run_in("template", "check")
         self.assertEqual(run.returncode, 1)
         self.assertIn("this one is red", run.stdout)
+
+    def test_git_hook_environment_does_not_reach_the_tests(self):
+        """In a git hook, GIT_DIR made the tests commit to the real repo."""
+        (self.root / "scripts/tests/test_env.py").write_text(
+            "import os\nraise SystemExit(', '.join(k for k in os.environ if k in ('GIT_DIR', 'GIT_INDEX_FILE')))\n")
+        (self.root / ".claude/project-state").write_text("template\n")
+        run = subprocess.run([str(self.root / "scripts/check")], capture_output=True, text=True,
+                             env={**os.environ, "GIT_DIR": "/nowhere", "GIT_INDEX_FILE": "/nowhere/index"})
+        self.assertNotIn("GIT_", run.stdout)
 
     def test_broken_knowledge_base_fails_the_check(self):
         (self.root / "backlog").mkdir()

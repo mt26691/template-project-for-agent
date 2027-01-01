@@ -30,6 +30,7 @@ KINDS = {
              ("todo", "in_progress", "in_review", "done", "blocked"),
              ("id", "feature", "title", "status", "depends_on", "paths")),
 }
+LISTS = {"depends_on", "paths", "supersedes"}  # every other field holds one value
 NOT_RECORDS = {"vision.md", "README.md"}
 
 
@@ -39,6 +40,10 @@ class Doc:
         self.rel = path.relative_to(ROOT).as_posix()
         self.text = path.read_text(encoding="utf-8", errors="replace")
         self.meta, self.errors = parse_frontmatter(self.text)
+        for key, value in self.meta.items():
+            if isinstance(value, list) and key not in LISTS:
+                self.errors.append(f"has a list in `{key}`, which takes one value")
+                self.meta[key] = ", ".join(map(str, value))
         match = re.fullmatch(KINDS[kind][1], path.name)
         self.id = match.group(1) if match else None
 
@@ -278,8 +283,10 @@ def find_cycle(graph):
 
 def broken_links(path):
     text = path.read_text(encoding="utf-8", errors="replace")
-    text = re.sub(r"^(```|~~~).*?^\1|<!--.*?-->|`[^`\n]*`", "", text, flags=re.S | re.M)
-    for target in re.findall(r"\]\(\s*<?([^)>\s]+)>?[^)]*\)", text):
+    text = re.sub(r"^[ \t]*(```|~~~).*?^[ \t]*\1|<!--.*?-->|`[^`\n]*`", "", text, flags=re.S | re.M)
+    inline = re.findall(r"\]\(\s*<?((?:[^()<>\s]|\([^()\s]*\))+)>?[^)]*\)", text)
+    references = re.findall(r"^ {0,3}\[[^\]^][^\]]*\]:\s*<?([^<>\s]*[./][^<>\s]*)>?(?:\s+[\"'(].*)?$", text, re.M)
+    for target in inline + references:
         clean = unquote(target.split("#")[0])
         if clean and not re.match(r"[a-z][a-z0-9+.-]*:", clean, re.I) and not (path.parent / clean).exists():
             yield target
@@ -352,14 +359,16 @@ def find_problems():
 
     adrs = {d.id: d for d in docs["adr"] if d.id}
     for d in adrs.values():
-        new, old = d.get("superseded_by", "none"), d.get("supersedes", "none")
+        new = d.get("superseded_by", "none")
+        old = d.list("supersedes") or [d.get("supersedes", "none")]
         if d.get("status") == "superseded" and new not in adrs:
             out.append(f"{d.rel} is superseded but names no replacement. Set `superseded_by` to the new ADR's ID.")
         if d.get("status") != "superseded" and new in adrs:
             out.append(f"{d.rel} has `superseded_by: {new}`. Set its status to superseded.")
-        for other, back in ((new, "supersedes"), (old, "superseded_by")):
-            if other in adrs and adrs[other].get(back) != d.id:
-                out.append(f"{adrs[other].rel} does not link back to {d.rel}. Set `{back}: {d.id}` there.")
+        for other, back in [(new, "supersedes")] + [(o, "superseded_by") for o in old]:
+            if other in adrs and d.id not in (adrs[other].list(back) or [adrs[other].get(back)]):
+                out.append(f"{adrs[other].rel} does not link back to {d.rel}. Set `{back}: {d.id}` there. "
+                           "`supersedes` can also be a list.")
 
     for f in docs["feature"]:
         if f.get("ui") == "true" and f.get("status") == "building" \
