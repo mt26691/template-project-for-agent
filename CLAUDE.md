@@ -30,7 +30,7 @@ Read [docs/process/agents.md](docs/process/agents.md) before you start any agent
 
 ## Autonomy
 
-- `gated`: stop at all three gates in the workflow.
+- `gated`: stop at all three gates in the workflow. `/autopilot` skips gates 1 and 2 for its own run.
 - `auto`: skip gates 1 and 2, write each assumption into the feature file, and continue.
 - In both modes, ask before you spend money, delete data, publish, touch production, or change secrets.
 

@@ -7,6 +7,7 @@ disable-model-invocation: true
 Set up this copy as a real project. What the user said so far: $ARGUMENTS
 
 If `.claude/project-state` says `active`, the project is already set up. Say so and stop.
+Run `claude --version`. Below 2.1.354, ask the user to update first, because the engineer gate does not work in auto mode.
 Work on a branch `chore/kickoff` and commit after each step. If the repo has no commit yet, commit the template first.
 
 ## 1. Interview
@@ -59,4 +60,6 @@ Add the toolchain that CI needs to `.github/workflows/check.yml`.
 2. Run `./scripts/setup`, `./scripts/check` and `./scripts/dev`, and show the real output.
 3. If there is a GitHub remote: push the branch, open a PR, and wait until CI is green. Without one, say that CI has
    not run.
-4. Suggest the first 3 features, one line each, with the one you would start with first.
+4. On GitHub, ask whether to protect main now with `./scripts/protect-main`. It changes the repo settings, so never run
+   it unasked. A cloud session may not do this; then give the user the command.
+5. Suggest the first 3 features, one line each, with the one you would start with first.

@@ -1,4 +1,5 @@
 """scripts/check and scripts/setup: an unconfigured project can never look green."""
+import json
 import os
 import shutil
 import subprocess
@@ -61,6 +62,25 @@ class Commands(unittest.TestCase):
         run = subprocess.run([str(self.root / "scripts/check")], capture_output=True, text=True,
                              env={**os.environ, "GIT_DIR": "/nowhere", "GIT_INDEX_FILE": "/nowhere/index"})
         self.assertNotIn("GIT_", run.stdout)
+
+    def test_protect_main_sends_one_ruleset_for_the_check_in_ci(self):
+        """A stand-in for `gh`: it lists the saved rulesets and stores the one that it gets."""
+        shutil.copy(REPO / "scripts/protect-main", self.root / "scripts/protect-main")
+        gh = self.root / "bin/gh"
+        gh.parent.mkdir()
+        gh.write_text('#!/bin/sh\ncase "$*" in\n  "repo view"*) echo me/app ;;\n  *POST*) cat > "$SAVED" ;;\n'
+                      '  *) grep -o "protect-main" "$SAVED" 2>/dev/null || true ;;\nesac\n')
+        gh.chmod(0o755)
+        saved = self.root / "saved.json"
+        env = {**os.environ, "PATH": f"{gh.parent}:{os.environ['PATH']}", "SAVED": str(saved)}
+        for expected in ("ok, me/app", "already has the ruleset"):
+            run = subprocess.run([str(self.root / "scripts/protect-main")], capture_output=True, text=True, env=env)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn(expected, run.stdout)
+        rules = {rule["type"]: rule.get("parameters", {}) for rule in json.loads(saved.read_text())["rules"]}
+        self.assertEqual(set(rules), {"deletion", "non_fast_forward", "pull_request", "required_status_checks"})
+        job = rules["required_status_checks"]["required_status_checks"][0]["context"]
+        self.assertIn(f"\njobs:\n  {job}:\n", (REPO / ".github/workflows/check.yml").read_text())
 
     def test_broken_knowledge_base_fails_the_check(self):
         (self.root / "backlog").mkdir()

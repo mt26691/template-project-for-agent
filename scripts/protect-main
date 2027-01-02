@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Protects the default branch on GitHub: changes need a PR with a green `check`, and nobody can force push or delete it.
+# Needs the GitHub CLI, signed in as an admin of the repo. Safe to run twice.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+name="protect-main"
+
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+existing=$(gh api "repos/$repo/rulesets" --jq '.[].name')
+if grep -qxF "$name" <<<"$existing"; then
+  echo "protect-main: $repo already has the ruleset \"$name\""
+  exit 0
+fi
+
+# No approvals are required, because a person who works alone cannot approve their own PR.
+gh api -X POST "repos/$repo/rulesets" --input - --silent <<JSON
+{
+  "name": "$name",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "pull_request",
+      "parameters": { "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
+                      "require_code_owner_review": false, "require_last_push_approval": false,
+                      "required_review_thread_resolution": false } },
+    { "type": "required_status_checks",
+      "parameters": { "strict_required_status_checks_policy": false,
+                      "required_status_checks": [{ "context": "check" }] } }
+  ]
+}
+JSON
+echo "protect-main: ok, $repo now needs a PR with a green check"

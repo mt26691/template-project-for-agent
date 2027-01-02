@@ -3,7 +3,8 @@
 A stack-agnostic way of working: four sub-agents, a knowledge base, a file-based backlog, and checks that keep them
 honest. It contains no product code.
 
-Needs [Claude Code](https://code.claude.com/docs/en/) 2.1.295 or later, git, bash and Python 3.9 or later.
+Needs git, bash, Python 3.9 or later, and [Claude Code](https://code.claude.com/docs/en/) 2.1.354 or later. In older
+versions, the gate cannot stop an engineer in auto mode, and a resumed engineer can edit your main checkout.
 
 ## Start a project
 
@@ -28,7 +29,8 @@ Without you at the keyboard, set a spending limit, because every feature starts 
 claude -p "/autopilot 1" --permission-mode auto --max-budget-usd 20
 ```
 
-To repeat it, use `/loop 1d /autopilot` in an open session, or `/schedule` for a cloud task.
+Try one feature before you ask for more. To repeat it, use `/loop 1d /autopilot` in an open session, or `/schedule` for
+a cloud task. Protect main first.
 
 ## Three commands
 
@@ -37,18 +39,25 @@ Until `/kickoff` has added checks for your stack, `./scripts/check` fails in an 
 
 ## Protect main on GitHub
 
-The guard hook stops Claude from pushing to main or force pushing. It is a seat belt, not a security boundary, so turn
-on the real thing: **Settings > Rules > Rulesets > New branch ruleset**, target the default branch, then enable
-*Require a pull request before merging*, *Require status checks to pass* (add `check`), and *Block force pushes*.
-Private repos need a paid GitHub plan for this.
+The guard hook stops Claude from pushing to main or force pushing. It is a seat belt, not a security boundary. Turn on
+the real thing from your own computer, signed in to the [GitHub CLI](https://cli.github.com) as an admin:
+
+```bash
+./scripts/protect-main
+```
+
+Or by hand: **Settings > Rules > Rulesets > New branch ruleset**, target the default branch, then enable *Require a pull
+request before merging*, *Require status checks to pass* (add `check`), and *Block force pushes*. Private repos need a
+paid GitHub plan for this.
 
 ## Template files
 
 `TEMPLATE_VERSION` says which version a project started from. There is no automatic update. To update by hand, copy the
-files the template owns and compare the shared ones.
+files the template owns and compare the shared ones. After a big model upgrade, run `/doctor prompt-audit`: it finds
+instructions that the new model no longer needs.
 
 | Owner | Files |
 |---|---|
-| Template | `.claude/hooks/`, the 4 agents and 6 skills it ships, `docs/process/`, `docs/templates/`, `docs/README.md`, `scripts/{kb.py,check,setup}`, `scripts/tests/`, `.github/pull_request_template.md`, `TEMPLATE_VERSION` |
+| Template | `.claude/hooks/`, the 4 agents and 6 skills it ships, `docs/process/`, `docs/templates/`, `docs/README.md`, `scripts/{kb.py,check,setup,protect-main}`, `scripts/tests/`, `.github/pull_request_template.md`, `TEMPLATE_VERSION` |
 | Shared | `.claude/settings.json`, `.gitignore`, `.worktreeinclude`, `.github/workflows/check.yml` |
 | Project | everything else, such as `CLAUDE.md`, `README.md`, `LICENSE`, `docs/product/`, `docs/tech-design/`, `docs/adr/`, `docs/knowledge/`, `design/`, `backlog/`, `scripts/project/`, `scripts/dev` |
